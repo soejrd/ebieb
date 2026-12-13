@@ -66,6 +66,7 @@ This tests, builds for Apple silicon and Intel, and puts the release on GitHub. 
 | `Sources/EbiebCore` | Files, ePub reading, library, Kobo, filters. No interface code; covered by tests. |
 | `Sources/ebieb` | The SwiftUI app. `AppModel` holds state and actions, `BookPanel` is one half of the window, `Announcement` the message about new books, `TestScenarios` the Test menu, `AppDelegate` background behaviour and notifications, `Updater` updates. |
 
+- The app icon is drawn by `scripts/icon.swift`. After changing it, run `scripts/icon.sh`.
 - The library folder is the truth. `.ebieb.json` inside it stores edits, reader names and reading status. Without it,
   the app rebuilds the list from the files but loses those three.
 - A book is recognised on both sides by the title and author inside the file, so edits in the app don't break the match.

@@ -21,6 +21,7 @@ app=build/ebieb.app
 rm -rf "$app"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources/nl.lproj"
 cp "$binary" "$app/Contents/MacOS/ebieb"
+cp Resources/ebieb.icns "$app/Contents/Resources/ebieb.icns"
 # Dutch as the only localisation makes macOS show the standard menus in Dutch too.
 echo '"CFBundleDisplayName" = "ebieb";' > "$app/Contents/Resources/nl.lproj/InfoPlist.strings"
 cat > "$app/Contents/Info.plist" <<PLIST
@@ -30,6 +31,7 @@ cat > "$app/Contents/Info.plist" <<PLIST
 <key>CFBundleIdentifier</key><string>nl.ebieb.app</string>
 <key>CFBundleName</key><string>ebieb</string>
 <key>CFBundleExecutable</key><string>ebieb</string>
+<key>CFBundleIconFile</key><string>ebieb</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>CFBundleShortVersionString</key><string>$version</string>
 <key>CFBundleVersion</key><string>$version</string>
