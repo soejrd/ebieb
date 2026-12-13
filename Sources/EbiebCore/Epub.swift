@@ -9,7 +9,6 @@ public struct EpubMetadata: Codable, Sendable, Equatable {
     public var series: String?
     public var seriesIndex: String?
     public var language: String?
-    public var subjects: [String] = []
     /// Protected with Adobe DRM; opens only on an authorised device.
     public var isProtected = false
 }
@@ -23,7 +22,7 @@ public enum Epub {
             title: title,
             author: package.authors.map(BookNaming.naturalName).joined(separator: ", "),
             series: package.series, seriesIndex: package.seriesIndex,
-            language: package.language, subjects: package.subjects,
+            language: package.language,
             isProtected: zip.entries["META-INF/rights.xml"] != nil
         )
     }
@@ -82,7 +81,7 @@ private final class ContainerParser: SimpleParser {
 private final class PackageParser: SimpleParser {
     struct Item { let id, href, type: String; let properties: [Substring] }
 
-    var titles: [String] = [], authors: [String] = [], subjects: [String] = []
+    var titles: [String] = [], authors: [String] = []
     var language: String?, series: String?, seriesIndex: String?, coverID: String?
     var items: [Item] = []
 
@@ -130,7 +129,6 @@ private final class PackageParser: SimpleParser {
             case "creator":
                 let role = attributes.first { $0.key == "role" || $0.key.hasSuffix(":role") }?.value
                 creators.append((attributes["id"], value, role))
-            case "subject": subjects.append(value)
             case "language": if language == nil { language = value }
             default: break
             }

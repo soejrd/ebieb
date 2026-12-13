@@ -251,7 +251,6 @@ private struct BookRow: View {
 
     private var details: String {
         var parts = [book.reading.status == .reading && book.reading.progress > 0 ? "Bezig, \(book.reading.progress)%" : book.reading.status.label]
-        if let genre = book.genre { parts.append(genre) }
         if let series = book.series { parts.append(book.seriesIndex.map { "\(series) \($0)" } ?? series) }
         if book.isProtected && book.url != nil { parts.append("Beveiligd (DRM)") }
         return parts.joined(separator: " · ")

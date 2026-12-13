@@ -15,11 +15,11 @@ public struct ImportResult: Sendable, Equatable {
 }
 
 /// The library: a plain folder of ePubs plus a hidden index holding what the files can't
-/// (edits, genre, reading status). The folder is the truth; the index can always be rebuilt.
+/// (edits, reading status). The folder is the truth; the index can always be rebuilt.
 public actor Library {
     struct Record: Codable {
         var key, title, author: String
-        var series, seriesIndex, genre: String?
+        var series, seriesIndex: String?
         /// Last known status per reader (Kobo serial number).
         var reading: [String: ReadingState] = [:]
         var isProtected = false
@@ -49,7 +49,7 @@ public actor Library {
         return records.map { name, r in
             let reading = reader.flatMap { r.reading[$0] }
             return Book(id: name, url: folder.appending(path: name), key: r.key, title: r.title, author: r.author,
-                 series: r.series, seriesIndex: r.seriesIndex, genre: r.genre,
+                 series: r.series, seriesIndex: r.seriesIndex,
                  reading: reading ?? ReadingState(), isReadingKnown: reading != nil, isProtected: r.isProtected, added: r.added)
         }
     }
@@ -91,9 +91,9 @@ public actor Library {
         return result
     }
 
-    public func edit(_ id: String, title: String, author: String, genre: String?) throws {
+    public func edit(_ id: String, title: String, author: String) throws {
         guard var record = records.removeValue(forKey: id) else { return }
-        record.title = title; record.author = author; record.genre = genre
+        record.title = title; record.author = author
         var name = BookNaming.fileName(title: title, author: author)
         do {
             if name != id {
@@ -164,7 +164,7 @@ public actor Library {
     private static func record(for url: URL) throws -> Record {
         let m = try Epub.metadata(of: url)
         return Record(key: BookNaming.key(title: m.title, author: m.author), title: m.title, author: m.author,
-                      series: m.series, seriesIndex: m.seriesIndex, genre: Genre.guess(from: m.subjects),
+                      series: m.series, seriesIndex: m.seriesIndex,
                       isProtected: m.isProtected)
     }
 }

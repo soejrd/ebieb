@@ -54,14 +54,13 @@ let schema = "CREATE TABLE content (ContentID TEXT, ContentType TEXT, Title TEXT
 @Test func readsMetadataAndCover() throws {
     let box = try Sandbox()
     let url = try box.epub("x.epub", title: "De  Hobbit", author: "Tolkien, J.R.R.", extra: """
-    <dc:subject>Fiction / Fantasy / Epic</dc:subject><meta name="calibre:series" content="Midden-aarde"/><meta name="calibre:series_index" content="1.0"/>
+    <meta name="calibre:series" content="Midden-aarde"/><meta name="calibre:series_index" content="1.0"/>
     """)
     let m = try Epub.metadata(of: url)
     #expect(m.title == "De Hobbit")
     #expect(m.author == "J.R.R. Tolkien")
     #expect(m.series == "Midden-aarde")
     #expect(m.seriesIndex == "1")
-    #expect(Genre.guess(from: m.subjects) == "Fantasy")
     #expect(Epub.coverData(of: url) == Data("kaft".utf8))
 }
 
@@ -69,12 +68,6 @@ let schema = "CREATE TABLE content (ContentID TEXT, ContentType TEXT, Title TEXT
     let box = try Sandbox()
     let url = try box.epub("x.epub", title: "T", author: "Echte Auteur", extra: #"<dc:creator opf:role="trl">Vertaler</dc:creator>"#)
     #expect(try Epub.metadata(of: url).author == "Echte Auteur")
-}
-
-@Test func genreForNonFictionIsNotFiction() {
-    #expect(Genre.guess(from: ["Nonfiction"]) == "Non-fictie")
-    #expect(Genre.guess(from: ["Nonfiction", "History"]) == "Geschiedenis")
-    #expect(Genre.guess(from: ["xyz"]) == nil)
 }
 
 @Test func fileNamesAreSafe() {
@@ -127,7 +120,7 @@ let schema = "CREATE TABLE content (ContentID TEXT, ContentType TEXT, Title TEXT
     let box = try Sandbox()
     let library = Library(folder: box.library)
     _ = try await library.importFiles([try box.epub("a.epub", title: "hvlr", author: "M")], move: true)
-    try await library.edit("M - hvlr.epub", title: "Max Havelaar", author: "Multatuli", genre: "Literatuur")
+    try await library.edit("M - hvlr.epub", title: "Max Havelaar", author: "Multatuli")
     let edited = box.library.appending(path: "Multatuli - Max Havelaar.epub")
     #expect(FileManager.default.fileExists(atPath: edited.path))
     try FileManager.default.moveItem(at: edited, to: box.library.appending(path: "anders.epub"))
@@ -135,7 +128,17 @@ let schema = "CREATE TABLE content (ContentID TEXT, ContentType TEXT, Title TEXT
     let books = try await Library(folder: box.library).books()
     #expect(books.map(\.id) == ["anders.epub"])
     #expect(books.first?.title == "Max Havelaar")
-    #expect(books.first?.genre == "Literatuur")
+}
+
+@Test func keepsEditsFromVersionsThatStoredAGenre() async throws {
+    let box = try Sandbox()
+    try FileManager.default.createDirectory(at: box.library, withIntermediateDirectories: true)
+    try box.epub("a.epub", title: "x", author: "y", in: box.library)
+    try Data(#"{"books":{"a.epub":{"key":"x|y","title":"Mijn titel","author":"y","genre":"Fantasy","reading":{},"isProtected":false,"added":0}},"readers":{"N1":"Anton"}}"#.utf8)
+        .write(to: box.library.appending(path: ".ebieb.json"))
+    let library = Library(folder: box.library)
+    #expect(try await library.books().first?.title == "Mijn titel")
+    #expect(try await library.readers().map(\.name) == ["Anton"])
 }
 
 @Test func copiesToKoboAndBackAndDeletes() async throws {
@@ -226,11 +229,11 @@ let schema = "CREATE TABLE content (ContentID TEXT, ContentType TEXT, Title TEXT
 }
 
 @Test func filtersCombine() {
-    func book(_ title: String, _ status: ReadStatus, _ genre: String?) -> Book {
-        Book(id: title, url: nil, key: title, title: title, author: "Auteur", genre: genre,
+    func book(_ title: String, _ status: ReadStatus) -> Book {
+        Book(id: title, url: nil, key: title, title: title, author: "Auteur",
              reading: ReadingState(status: status), isReadingKnown: true, isProtected: false, added: .now)
     }
-    let books = [book("Café", .unread, "Fantasy"), book("Boek 10", .finished, nil), book("Boek 2", .unread, nil)]
+    let books = [book("Café", .unread), book("Boek 10", .finished), book("Boek 2", .unread)]
     var filter = BookFilter()
     #expect(filter.apply(to: books, otherKeys: []).map(\.title) == ["Boek 2", "Boek 10", "Café"])
     filter.search = "cafe auteur"

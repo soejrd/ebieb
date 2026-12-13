@@ -145,14 +145,12 @@ struct EditSheet: View {
     let book: Book
     @State private var title: String
     @State private var author: String
-    @State private var genre: String?
 
     init(model: AppModel, book: Book) {
         self.model = model
         self.book = book
         _title = State(initialValue: book.title)
         _author = State(initialValue: book.author)
-        _genre = State(initialValue: book.genre)
     }
 
     private var cleanTitle: String { title.trimmingCharacters(in: .whitespacesAndNewlines) }
@@ -161,10 +159,6 @@ struct EditSheet: View {
         Form {
             TextField("Titel", text: $title)
             TextField("Auteur", text: $author)
-            Picker("Genre", selection: $genre) {
-                Text("Geen").tag(String?.none)
-                ForEach(Genre.all, id: \.self) { Text($0).tag(Optional($0)) }
-            }
             Text("Dit past de bibliotheek en de bestandsnaam aan. De Kobo zelf toont de titel die in het boek staat.")
                 .font(.callout).foregroundStyle(.secondary)
         }
@@ -174,7 +168,7 @@ struct EditSheet: View {
             ToolbarItem(placement: .cancellationAction) { Button("Annuleer") { model.editing = nil } }
             ToolbarItem(placement: .confirmationAction) {
                 Button("Bewaar") {
-                    model.saveEdit(of: book, title: cleanTitle, author: author.trimmingCharacters(in: .whitespacesAndNewlines), genre: genre)
+                    model.saveEdit(of: book, title: cleanTitle, author: author.trimmingCharacters(in: .whitespacesAndNewlines))
                     model.editing = nil
                 }
                 .disabled(cleanTitle.isEmpty)

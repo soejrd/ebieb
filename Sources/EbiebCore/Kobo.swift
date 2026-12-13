@@ -58,7 +58,7 @@ public actor Kobo {
             books.append(Book(
                 id: path, url: url, key: BookNaming.key(title: metadata.title, author: metadata.author),
                 title: metadata.title, author: metadata.author, series: metadata.series, seriesIndex: metadata.seriesIndex,
-                genre: Genre.guess(from: metadata.subjects), reading: state ?? ReadingState(),
+                reading: state ?? ReadingState(),
                 isReadingKnown: state != nil, isProtected: metadata.isProtected, added: modified))
         }
         return books + database.purchases
@@ -136,7 +136,7 @@ public actor Kobo {
             guard !title.isEmpty else { return }
             result.purchases.append(Book(
                 id: text(row, 0), url: nil, key: BookNaming.key(title: title, author: author), title: title, author: author,
-                series: nil, seriesIndex: nil, genre: nil, reading: reading, isReadingKnown: true,
+                series: nil, seriesIndex: nil, reading: reading, isReadingKnown: true,
                 isProtected: true, added: .distantPast))
         }
         return result

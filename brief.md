@@ -26,9 +26,9 @@ in large text and plain Dutch, and don't rely on them knowing where to click.
   says so in words ("Op Kobo", "In bibliotheek").
 - Updates come from GitHub releases, with a button at the top right. Nothing installs without a click.
 - Switching between Kobos is only visible when two are connected, which is rare.
-- No genre filter. Genre is still shown and can be edited.
+- No genres: not shown, not searched, not stored.
 - Test situations live in a Test menu that only exists in the demo.
-- Title, author and genre come from the ePub only, with manual editing. No online lookup in v1.
+- Title and author come from the ePub only, with manual editing. No online lookup in v1.
 - No paid Apple Developer account, so the first launch on a Mac has to be allowed by hand.
 
 ## Status

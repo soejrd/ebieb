@@ -16,7 +16,7 @@ public struct BookFilter: Hashable, Sendable {
         return books.filter { book in
             if onlyMissing && otherKeys.contains(book.key) { return false }
             if !statuses.isEmpty && !statuses.contains(book.reading.status) { return false }
-            let text = Self.fold("\(book.title) \(book.author) \(book.series ?? "") \(book.genre ?? "")")
+            let text = Self.fold("\(book.title) \(book.author) \(book.series ?? "")")
             return words.allSatisfy(text.contains)
         }
         .sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }

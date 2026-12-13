@@ -15,7 +15,7 @@ See [brief.md](brief.md) for the idea, the decisions and what's next.
 - **Drag** books between the panels, or drop ePubs from Finder on the library. Dragging always copies.
   The arrow on a row and the right-click menu do the same.
 - **Search and tags** in both panels: not on Kobo / not in library, unread, reading, finished.
-- **Edit** title, author and genre by right-clicking a book in the library.
+- **Edit** title and author by right-clicking a book in the library.
 
 - **In the background:** closing the window leaves only an icon in the menu bar, like the Windows tray. Once installed,
   ebieb starts that way when you log in. Turn that off in the menu under the icon.

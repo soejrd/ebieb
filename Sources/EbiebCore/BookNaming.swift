@@ -46,36 +46,3 @@ public enum BookNaming {
         return candidate
     }
 }
-
-/// Turns the free-form subjects in ePubs into a short, fixed list of Dutch genres.
-public enum Genre {
-    /// Order matters: the first match wins, so specific genres come before broad ones.
-    private static let rules: [(name: String, words: [String])] = [
-        ("Kinder- en jeugdboeken", ["juvenile", "children", "kinder", "jeugd", "young adult"]),
-        ("Sciencefiction", ["science fiction", "sciencefiction", "sci-fi", "dystopi"]),
-        ("Fantasy", ["fantasy", "fantasie", "magic"]),
-        ("Thriller en misdaad", ["thriller", "crime", "misdaad", "detective", "mystery", "suspense", "spanning"]),
-        ("Horror", ["horror", "ghost"]),
-        ("Romantiek", ["romance", "romantiek", "romantisch", "love stories", "liefde"]),
-        ("Historische roman", ["historical fiction", "fiction / historical", "historische roman"]),
-        ("Biografie", ["biograph", "biografi", "memoir"]),
-        ("Koken", ["cooking", "cookbook", "koken", "kook", "recipes"]),
-        ("Gezondheid en psychologie", ["psycholog", "self-help", "zelfhulp", "health", "gezondheid"]),
-        ("Literatuur", ["fiction", "fictie", "literatuur", "literary", "novel", "roman", "poetry", "poëzie"]),
-        ("Geschiedenis", ["history", "geschiedenis"]),
-        ("Non-fictie", ["science", "wetenschap", "business", "economi", "politic", "politiek", "philosoph",
-                        "filosofie", "travel", "reizen", "computers", "nature", "natuur", "religi"]),
-    ]
-
-    public static let all = rules.map(\.name).sorted()
-
-    public static func guess(from subjects: [String]) -> String? {
-        let text = subjects.joined(separator: "; ").lowercased()
-        if text.contains("nonfiction") || text.contains("non-fiction") || text.contains("non-fictie") {
-            let specific = ["Biografie", "Koken", "Gezondheid en psychologie", "Geschiedenis"]
-            return rules.first { rule in specific.contains(rule.name) && rule.words.contains(where: text.contains) }?.name
-                ?? "Non-fictie"
-        }
-        return rules.first { $0.words.contains(where: text.contains) }?.name
-    }
-}

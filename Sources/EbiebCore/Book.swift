@@ -28,7 +28,6 @@ public struct Book: Identifiable, Sendable, Equatable {
     public var author: String
     public var series: String?
     public var seriesIndex: String?
-    public var genre: String?
     public var reading: ReadingState
     /// False when the Kobo hasn't registered the file yet, so there's no status to learn from it.
     public var isReadingKnown: Bool

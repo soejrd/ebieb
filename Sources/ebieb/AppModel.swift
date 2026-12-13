@@ -259,9 +259,9 @@ final class AppModel {
         return true
     }
 
-    func saveEdit(of book: Book, title: String, author: String, genre: String?) {
+    func saveEdit(of book: Book, title: String, author: String) {
         Task {
-            do { try await library.edit(book.id, title: title, author: author, genre: genre) }
+            do { try await library.edit(book.id, title: title, author: author) }
             catch { errorMessage = "De wijziging kon niet worden bewaard." }
             librarySelection = []
             await refresh()
