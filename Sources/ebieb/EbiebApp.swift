@@ -16,7 +16,9 @@ struct EbiebApp: App {
         .defaultLaunchBehavior(.suppressed)
         .restorationBehavior(.disabled)
         .commands {
-            CommandGroup(replacing: .help) {}
+            CommandGroup(replacing: .help) {
+                Button("Controleer boeken…") { model.startDiagnosis() }
+            }
             CommandGroup(after: .newItem) {
                 Button("Toon bibliotheek in Finder") { model.showLibraryInFinder() }
                 Button("Vernieuw") { model.refreshSoon() }.keyboardShortcut("r")

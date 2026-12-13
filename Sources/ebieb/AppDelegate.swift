@@ -122,6 +122,7 @@ struct TrayMenu: View {
     var body: some View {
         if let news = model.announcement { Button(news.title) { AppDelegate.showWindow() } }
         Button("Open ebieb") { AppDelegate.showWindow() }
+        Button("Controleer boeken…") { model.startDiagnosis() }
         Divider()
         if LoginItem.isInstalled {
             Toggle("Start automatisch met de Mac", isOn: Binding(get: { LoginItem.isOn }, set: { LoginItem.set($0) }))

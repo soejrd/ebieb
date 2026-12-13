@@ -34,6 +34,8 @@ public actor Kobo {
         Int64((try? root.resourceValues(forKeys: [.volumeAvailableCapacityKey]))?.volumeAvailableCapacity ?? 0)
     }
 
+    var canReadDatabase: Bool { (try? readDatabase()) != nil }
+
     public func books() -> [Book] {
         // Without a readable database the books themselves still show, just without status.
         let database = (try? readDatabase()) ?? Database()

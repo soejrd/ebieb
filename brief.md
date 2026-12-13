@@ -24,6 +24,8 @@ in large text and plain Dutch, and don't rely on them knowing where to click.
   while its window is open. Quitting it stops the watching; books are then found at the next start.
 - Both panels have a picture, a bookshelf and an e-reader, so it's clear which is which. A book that's in both places
   says so in words ("Op Kobo", "In bibliotheek").
+- Nothing is skipped silently. Help › Controleer boeken… explains every file, in the released app too, so problems on
+  another Mac can be solved from a report.
 - Updates come from GitHub releases, with a button at the top right. Nothing installs without a click.
 - Switching between Kobos is only visible when two are connected, which is rare.
 - No genres: not shown, not searched, not stored.

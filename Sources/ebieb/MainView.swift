@@ -7,12 +7,13 @@ struct MainView: View {
 
 
     private enum Dialog: Identifiable {
-        case edit(Book), name(Reader), announcement
+        case edit(Book), name(Reader), announcement, diagnosis
         var id: String {
             switch self {
             case .edit(let book): "edit-" + book.id
             case .name(let reader): "name-" + reader.id
             case .announcement: "announcement"
+            case .diagnosis: "diagnosis"
             }
         }
     }
@@ -20,10 +21,11 @@ struct MainView: View {
     /// One window shows one dialog at a time; the others wait their turn.
     private var dialog: Binding<Dialog?> {
         Binding(
-            get: { model.editing.map(Dialog.edit) ?? model.naming.map(Dialog.name) ?? (model.announcement == nil ? nil : .announcement) },
+            get: { model.editing.map(Dialog.edit) ?? model.naming.map(Dialog.name) ?? (model.isDiagnosing ? .diagnosis : model.announcement == nil ? nil : .announcement) },
             set: { _ in
                 if model.editing != nil { model.editing = nil }
                 else if model.naming != nil { model.naming = nil }
+                else if model.isDiagnosing { model.isDiagnosing = false }
                 else { model.announcement = nil }
             })
     }
@@ -59,6 +61,7 @@ struct MainView: View {
             switch dialog {
             case .edit(let book): EditSheet(model: model, book: book)
             case .name(let reader): NameSheet(model: model, reader: reader)
+            case .diagnosis: DiagnosisSheet(model: model)
             case .announcement: if let news = model.announcement { AnnouncementSheet(model: model, announcement: news) }
             }
         }

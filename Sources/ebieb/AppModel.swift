@@ -50,6 +50,9 @@ final class AppModel {
     var koboSelection: Set<String> = []
     var editing: Book?
     var announcement: Announcement?
+    var isDiagnosing = false
+    /// nil while the check is running.
+    var diagnosis: Diagnosis?
     var deleting: [Book] = []
 
     private let locations = Locations.current
@@ -59,7 +62,9 @@ final class AppModel {
     @ObservationIgnored private var isRefreshing = false
     @ObservationIgnored private var refreshAgain = false
     @ObservationIgnored private var askedName: Set<String> = []
-    /// Duplicates and broken files stay in Downloads; mention each only once.
+    /// Duplicates and broken files stay in Downloads; mention each only once. A file that has changed since,
+    /// or a newer ebieb that may read it after all, counts as new.
+    @ObservationIgnored private var mentionedUnreadable: Set<String> = []
     @ObservationIgnored private lazy var alreadyMentioned = Set(
         locations.testVolumes == nil ? UserDefaults.standard.stringArray(forKey: "alreadyMentioned") ?? [] : [])
 
@@ -113,6 +118,11 @@ final class AppModel {
                 readers = try await library.readers()
                 if kobo == nil, !readers.contains(where: { $0.id == activeReader }) { activeReader = readers.first?.id }
                 libraryBooks = try await library.books(readBy: activeReader)
+                let unreadable = await library.unreadable
+                if !unreadable.subtracting(mentionedUnreadable).isEmpty {
+                    message = "\(Self.count(unreadable.count)) in je bibliotheekmap niet leesbaar. Kies Help › Controleer boeken… voor uitleg."
+                }
+                mentionedUnreadable = unreadable
                 if let result { announce(result) }
             } catch {
                 errorMessage = "De bibliotheek kan niet worden geopend. Controleer in Systeeminstellingen › Privacy en beveiliging › Bestanden en mappen of ebieb toegang heeft."
@@ -124,21 +134,59 @@ final class AppModel {
     }
 
     private func importDownloads() async throws -> ImportResult? {
-        let files = (try? FileManager.default.contentsOfDirectory(
-            at: locations.downloads, includingPropertiesForKeys: [.fileSizeKey], options: .skipsHiddenFiles)) ?? []
-        let epubs = files.filter {
-            // An empty file is a placeholder for a download still in progress.
-            $0.pathExtension.lowercased() == "epub" && !alreadyMentioned.contains($0.path)
-                && ((try? $0.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0) > 0
+        if watcher == nil { watchDownloads() } // Failed before, for example because access wasn't allowed yet.
+        let keys: Set<URLResourceKey> = [.fileSizeKey, .contentModificationDateKey, .isDirectoryKey]
+        let files: [URL]
+        do {
+            files = try FileManager.default.contentsOfDirectory(at: locations.downloads, includingPropertiesForKeys: Array(keys), options: .skipsHiddenFiles)
+        } catch {
+            message = "ebieb kan niet in Downloads kijken. Kies Help › Controleer boeken… voor uitleg."
+            return nil
         }
+        var isStillArriving = false
+        let epubs = files.filter { file in
+            guard EpubSource(file) != nil, !alreadyMentioned.contains(Self.fingerprint(file)) else { return false }
+            let values = try? file.resourceValues(forKeys: keys)
+            // An empty file is a placeholder for a download still in progress, and a fresh one may still be growing.
+            if values?.isDirectory != true, values?.fileSize ?? 0 == 0 { return false }
+            let age = -(values?.contentModificationDate?.timeIntervalSinceNow ?? -60)
+            if (0..<3).contains(age) { isStillArriving = true; return false }
+            return true
+        }
+        if isStillArriving { refreshSoon(after: .seconds(3)) }
         guard !epubs.isEmpty else { return nil }
         let result = try await library.importFiles(epubs, move: true)
-        for url in epubs where FileManager.default.fileExists(atPath: url.path) { alreadyMentioned.insert(url.path) }
+        for url in epubs where FileManager.default.fileExists(atPath: url.path) { alreadyMentioned.insert(Self.fingerprint(url)) }
         if locations.testVolumes == nil {
-            alreadyMentioned = alreadyMentioned.filter { FileManager.default.fileExists(atPath: $0) }
+            alreadyMentioned.formIntersection(files.map(Self.fingerprint)) // Forget files that are gone.
             UserDefaults.standard.set(Array(alreadyMentioned), forKey: "alreadyMentioned")
         }
         return result
+    }
+
+    private static func fingerprint(_ url: URL) -> String {
+        let attributes = try? FileManager.default.attributesOfItem(atPath: url.path)
+        let modified = (attributes?[.modificationDate] as? Date)?.timeIntervalSince1970 ?? 0
+        return "\(url.path)|\(attributes?[.size] as? Int ?? 0)|\(modified)|\(Updater.currentVersion)"
+    }
+
+    // MARK: - Checking books
+
+    func startDiagnosis() {
+        diagnosis = nil
+        isDiagnosing = true
+        AppDelegate.showWindow()
+        Task { diagnosis = await Diagnosis.run(downloads: locations.downloads, library: library, kobo: kobo) }
+    }
+
+    func diagnose(_ urls: [URL]) {
+        Task {
+            for url in urls {
+                let check = await Diagnosis.check(url, library: library)
+                diagnosis?.checks.removeAll { $0.id == check.id }
+                diagnosis?.checks.insert(check, at: 0)
+            }
+        }
     }
 
     /// Adds to a message that's still open, so nothing goes by unseen.
@@ -224,7 +272,7 @@ final class AppModel {
     }
 
     func addToLibrary(_ urls: [URL]) {
-        let epubs = urls.filter { $0.pathExtension.lowercased() == "epub" }
+        let epubs = urls.filter { EpubSource($0) != nil }
         guard !epubs.isEmpty, activity == nil else { return }
         Task {
             activity = "\(Self.count(epubs.count)) toevoegen…"
@@ -245,7 +293,10 @@ final class AppModel {
         guard own.isEmpty else { return false } // Dropped back where it came from.
         switch side {
         case .library:
-            guard urls.contains(where: { $0.pathExtension.lowercased() == "epub" }) else { return false }
+            guard urls.contains(where: { EpubSource($0) != nil }) else {
+                message = "Dit is geen ePub. Kies Help › Controleer boeken… voor uitleg."
+                return false
+            }
             addToLibrary(urls)
         case .kobo:
             let books = matching(libraryBooks)

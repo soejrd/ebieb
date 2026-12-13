@@ -54,6 +54,13 @@ public actor Library {
         }
     }
 
+    /// Files in the library folder that can't be read and so aren't in the list.
+    public private(set) var unreadable: Set<String> = []
+
+    var indexedNames: Set<String> { Set(records.keys) }
+
+    func title(forKey key: String) -> String? { records.values.first { $0.key == key }?.title }
+
     public func readers() throws -> [Reader] {
         try refresh()
         return index.readers.map { Reader(id: $0.key, name: $0.value) }
@@ -70,21 +77,31 @@ public actor Library {
     public func importFiles(_ urls: [URL], move: Bool) throws -> ImportResult {
         try refresh()
         var result = ImportResult()
-        for url in urls {
+        for original in urls {
+            var url = original
             do {
+                let isFolder = EpubSource(original) == .folder
+                if isFolder {
+                    url = FileManager.default.temporaryDirectory.appending(path: "ebieb-\(UUID().uuidString)/\(original.deletingPathExtension().lastPathComponent).epub")
+                    try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+                    try EpubSource.pack(original, into: url)
+                }
+                defer { if isFolder { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) } }
                 var record = try Self.record(for: url)
                 if records.values.contains(where: { $0.key == record.key }) {
                     result.duplicates.append(record.title)
                     continue
                 }
                 let target = BookNaming.freeURL(for: BookNaming.fileName(title: record.title, author: record.author), in: folder)
-                if move { try FileManager.default.moveItem(at: url, to: target) }
+                if move || isFolder { try FileManager.default.moveItem(at: url, to: target) }
                 else { try FileManager.default.copyItem(at: url, to: target) }
+                // The folder has been repacked as one file; the original can still be restored from the trash.
+                if isFolder, move { try? FileManager.default.trashItem(at: original, resultingItemURL: nil) }
                 record.added = Date()
                 records[target.lastPathComponent] = record
-                result.imported.append(ImportedBook(id: target.lastPathComponent, title: record.title, originalName: url.lastPathComponent))
+                result.imported.append(ImportedBook(id: target.lastPathComponent, title: record.title, originalName: original.lastPathComponent))
             } catch {
-                result.failed.append(url.lastPathComponent)
+                result.failed.append(original.lastPathComponent)
             }
         }
         try save()
@@ -143,12 +160,14 @@ public actor Library {
         }
         let names = Set(try FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)
             .filter { $0.pathExtension.lowercased() == "epub" }.map(\.lastPathComponent))
+        unreadable.formIntersection(names)
         let gone = records.filter { !names.contains($0.key) }
         let new = names.subtracting(records.keys)
         guard !gone.isEmpty || !new.isEmpty else { return }
         for name in gone.keys { records[name] = nil }
         for name in new {
-            guard let fresh = try? Self.record(for: folder.appending(path: name)) else { continue }
+            guard let fresh = try? Self.record(for: folder.appending(path: name)) else { unreadable.insert(name); continue }
+            unreadable.remove(name)
             // Renamed in Finder: keep the edits and status.
             records[name] = gone.values.first { $0.key == fresh.key } ?? fresh
         }

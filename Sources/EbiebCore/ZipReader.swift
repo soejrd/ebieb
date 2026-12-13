@@ -1,18 +1,28 @@
 import Compression
 import Foundation
 
-public enum ZipError: Error { case notAZip, unsupported, corrupt, entryMissing, tooLarge }
+public enum ZipError: Error { case notAZip, unsupported, encrypted, corrupt, entryMissing, tooLarge }
 
 /// Minimal read-only zip reader: just enough to pull single files out of an ePub
 /// without reading the whole archive (which matters over USB).
 /// Every offset comes from an untrusted file, so all reads are bounds-checked.
 struct ZipReader {
-    struct Entry { let method: UInt16; let compressed: Int; let size: Int; let offset: Int }
+    struct Entry { let method: UInt16; let isEncrypted: Bool; let compressed: Int; let size: Int; let offset: Int }
 
     private static let maxEntrySize = 64 * 1024 * 1024
     private let handle: FileHandle
     private let fileSize: Int
     let entries: [String: Entry]
+    /// Sloppy ePubs mix up upper and lower case, backslashes and leading slashes.
+    private let looseNames: [String: String]
+
+    private static func loose(_ name: String) -> String {
+        name.replacing("\\", with: "/").split(separator: "/").filter { $0 != "." }.joined(separator: "/").lowercased()
+    }
+
+    private func entry(_ name: String) -> Entry? { entries[name] ?? looseNames[Self.loose(name)].flatMap { entries[$0] } }
+
+    func contains(_ name: String) -> Bool { entry(name) != nil }
 
     init(url: URL) throws {
         handle = try FileHandle(forReadingFrom: url)
@@ -26,9 +36,13 @@ struct ZipReader {
 
         let count = Int(tail.u16(end + 10)), dirSize = Int(tail.u32(end + 12)), dirOffset = Int(tail.u32(end + 16))
         guard dirOffset != 0xFFFF_FFFF, count != 0xFFFF else { throw ZipError.unsupported }
-        guard dirOffset + dirSize <= fileSize, dirSize <= Self.maxEntrySize else { throw ZipError.corrupt }
+        let endOffset = fileSize - tailSize + end
+        guard dirSize <= endOffset, dirSize <= Self.maxEntrySize else { throw ZipError.corrupt }
+        // Extra bytes in front of the zip shift every offset by the same amount.
+        let shift = max(0, endOffset - dirSize - dirOffset)
+        guard dirOffset + shift + dirSize <= fileSize else { throw ZipError.corrupt }
 
-        let dir = try Self.read(handle, at: dirOffset, count: dirSize)
+        let dir = try Self.read(handle, at: dirOffset + shift, count: dirSize)
         var found: [String: Entry] = [:]
         var p = 0
         while p + 46 <= dir.count, dir.u32(p) == 0x0201_4b50 {
@@ -36,15 +50,17 @@ struct ZipReader {
             let next = p + 46 + nameLength + Int(dir.u16(p + 30)) + Int(dir.u16(p + 32))
             guard next <= dir.count else { throw ZipError.corrupt }
             let name = String(decoding: dir[(p + 46)..<(p + 46 + nameLength)], as: UTF8.self)
-            found[name] = Entry(method: dir.u16(p + 10), compressed: Int(dir.u32(p + 20)),
-                                size: Int(dir.u32(p + 24)), offset: Int(dir.u32(p + 42)))
+            found[name] = Entry(method: dir.u16(p + 10), isEncrypted: dir.u16(p + 8) & 1 == 1, compressed: Int(dir.u32(p + 20)),
+                                size: Int(dir.u32(p + 24)), offset: Int(dir.u32(p + 42)) + shift)
             p = next
         }
         entries = found
+        looseNames = Dictionary(found.keys.map { (Self.loose($0), $0) }) { first, _ in first }
     }
 
     func data(for name: String) throws -> Data {
-        guard let entry = entries[name] else { throw ZipError.entryMissing }
+        guard let entry = entry(name) else { throw ZipError.entryMissing }
+        guard !entry.isEncrypted else { throw ZipError.encrypted }
         guard entry.size <= Self.maxEntrySize, entry.compressed <= Self.maxEntrySize else { throw ZipError.tooLarge }
         guard entry.offset + 30 <= fileSize else { throw ZipError.corrupt }
         let header = try Self.read(handle, at: entry.offset, count: 30)
