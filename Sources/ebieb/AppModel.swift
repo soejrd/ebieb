@@ -179,6 +179,29 @@ final class AppModel {
         Task { diagnosis = await Diagnosis.run(downloads: locations.downloads, library: library, kobo: kobo) }
     }
 
+    /// To the trash, so a mistake can be undone.
+    func trashDownloads(_ urls: [URL]) {
+        var done = 0
+        for url in urls {
+            do { try FileManager.default.trashItem(at: url, resultingItemURL: nil); done += 1 }
+            catch { errorMessage = "‘\(url.lastPathComponent)’ kon niet naar de prullenmand." }
+        }
+        if done > 0 { message = "\(done == 1 ? "1 bestand" : "\(done) bestanden") naar de prullenmand verplaatst." }
+    }
+
+    func trash(_ checks: [FileCheck]) {
+        let checks = checks.filter(\.canTrash)
+        let inLibrary = checks.filter { $0.url.deletingLastPathComponent().path == locations.library.path }
+        let elsewhere = checks.filter { check in !inLibrary.contains { $0.id == check.id } }
+        Task {
+            do { try await library.trash(inLibrary.map(\.url.lastPathComponent)) }
+            catch { errorMessage = "Verwijderen uit de bibliotheek is niet gelukt." }
+            trashDownloads(elsewhere.map(\.url))
+            await refresh()
+            diagnosis = await Diagnosis.run(downloads: locations.downloads, library: library, kobo: kobo)
+        }
+    }
+
     func diagnose(_ urls: [URL]) {
         Task {
             for url in urls {
@@ -196,6 +219,7 @@ final class AppModel {
             libraryBooks.first { $0.id == new.id }.map { .init(book: $0, originalName: new.originalName) }
         }
         next.duplicates += result.duplicates
+        next.duplicateFiles += result.duplicateFiles
         next.failed += result.failed
         guard !next.isEmpty else { return }
         announcement = next

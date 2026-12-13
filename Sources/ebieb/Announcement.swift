@@ -11,6 +11,7 @@ struct Announcement {
     }
     var found: [Found] = []
     var duplicates: [String] = []
+    var duplicateFiles: [URL] = []
     var failed: [String] = []
 
     var isEmpty: Bool { found.isEmpty && duplicates.isEmpty && failed.isEmpty }
@@ -101,6 +102,12 @@ struct AnnouncementSheet: View {
             }
             if !books.isEmpty, let kobo = model.kobo {
                 Button("Zet op \(model.name(of: kobo))") { model.announcement = nil; model.copyToKobo(books) }
+            }
+            if !announcement.duplicateFiles.isEmpty {
+                Button(announcement.duplicateFiles.count == 1 ? "Gooi dubbele download weg" : "Gooi dubbele downloads weg") {
+                    model.announcement = nil
+                    model.trashDownloads(announcement.duplicateFiles)
+                }
             }
             Button("Oké") { model.announcement = nil }
                 .keyboardShortcut(.defaultAction).buttonStyle(.borderedProminent)

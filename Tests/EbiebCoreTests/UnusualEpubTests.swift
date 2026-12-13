@@ -103,7 +103,10 @@ func readsSloppyEpubs(files: [String: String]) throws {
     let result = await Diagnosis.run(downloads: box.downloads, library: library, kobo: nil)
     func check(_ name: String) -> FileCheck? { result.checks.first { $0.name == name } }
     #expect(check("goed.epub")?.outcome == .ok)
-    #expect(check("dubbel.epub")?.message.contains("staat al in de bibliotheek") == true)
+    #expect(check("dubbel.epub")?.message.contains("precies hetzelfde") == true)
+    #expect(result.doubles.map(\.name) == ["dubbel.epub"])
+    #expect(check("goed.epub")?.canTrash == false && check("bon.acsm")?.canTrash == false && check("diep.epub")?.canTrash == false)
+    #expect(check("pagina.epub")?.details.contains { $0.hasPrefix("Controle door macOS: fout") } == true)
     #expect(check("pagina.epub")?.message.contains("webpagina") == true)
     #expect(check("bon.acsm")?.message.contains("Adobe") == true)
     #expect(check("diep.epub")?.message.contains("submap") == true)
@@ -116,4 +119,36 @@ func readsSloppyEpubs(files: [String: String]) throws {
 
     let missing = await Diagnosis.run(downloads: box.root.appending(path: "bestaat-niet"), library: library, kobo: nil)
     #expect(missing.hasFolderProblem)
+}
+
+@Test func keepsOneReadableCopyOfEveryBook() async throws {
+    let box = try Sandbox()
+    let library = Library(folder: box.library)
+    _ = try await library.importFiles([try box.epub("a.epub", title: "Boek", author: "A")], move: true)
+    for name in ["kopie 1.epub", "kopie 2.epub"] { try box.epub(name, title: "Boek", author: "A", in: box.library) }
+    try box.epub("los.epub", title: "Ander boek", author: "A", in: box.library)
+
+    let result = await Diagnosis.run(downloads: box.downloads, library: library, kobo: nil)
+    #expect(Set(result.doubles.map(\.name)) == ["kopie 1.epub", "kopie 2.epub"])
+}
+
+@Test func downloadReplacesADamagedLibraryCopy() async throws {
+    let box = try Sandbox()
+    let library = Library(folder: box.library)
+    _ = try await library.importFiles([try box.epub("a.epub", title: "Boek", author: "A")], move: true)
+    try Data("stuk".utf8).write(to: box.library.appending(path: "A - Boek.epub"))
+    let again = try box.epub("b.epub", title: "Boek", author: "A")
+
+    let result = await Diagnosis.run(downloads: box.downloads, library: library, kobo: nil)
+    #expect(result.doubles.isEmpty) // The only good copy must never be offered for deletion.
+    #expect(try await library.importFiles([again], move: true).imported.count == 1)
+}
+
+@Test func checkLoadsTheLibraryFirst() async throws {
+    let box = try Sandbox()
+    try FileManager.default.createDirectory(at: box.library, withIntermediateDirectories: true)
+    for name in ["Boek 2.epub", "Boek.epub"] { try box.epub(name, title: "Boek", author: "A", in: box.library) }
+    try box.epub("download.epub", title: "Boek", author: "A")
+    let result = await Diagnosis.run(downloads: box.downloads, library: Library(folder: box.library), kobo: nil)
+    #expect(Set(result.doubles.map(\.name)) == ["Boek 2.epub", "download.epub"])
 }

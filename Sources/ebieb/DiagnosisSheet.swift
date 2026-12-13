@@ -7,6 +7,8 @@ import UniformTypeIdentifiers
 struct DiagnosisSheet: View {
     let model: AppModel
     @State private var isCopied = false
+    /// Waiting for a yes.
+    @State private var trashing: [FileCheck] = []
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -28,11 +30,24 @@ struct DiagnosisSheet: View {
         .padding(20)
         .frame(width: 720, height: 540)
         .onChange(of: model.diagnosis?.checks) { isCopied = false }
+        .confirmationDialog(trashing.count == 1 ? "‘\(trashing[0].name)’ naar de prullenmand?" : "\(trashing.count) dubbele bestanden naar de prullenmand?",
+                            isPresented: .init(get: { !trashing.isEmpty }, set: { if !$0 { trashing = [] } })) {
+            let checks = trashing
+            Button("Naar prullenmand", role: .destructive) { model.trash(checks) }
+            Button("Annuleer", role: .cancel) {}
+        } message: {
+            Text(trashing.allSatisfy(\.isDouble) ? "Van elk boek blijft één exemplaar in je bibliotheek staan. Je kunt dit terugdraaien via de prullenmand."
+                 : "Je kunt dit terugdraaien via de prullenmand.")
+        }
     }
 
     @ViewBuilder private func results(_ diagnosis: Diagnosis) -> some View {
         Text(diagnosis.problems == 0 ? "Geen problemen gevonden. Dit controleert Downloads, de bibliotheek en de aangesloten Kobo."
              : diagnosis.problems == 1 ? "1 probleem gevonden." : "\(diagnosis.problems) problemen gevonden.")
+        if !diagnosis.doubles.isEmpty {
+            Button(diagnosis.doubles.count == 1 ? "Ruim 1 dubbel bestand op…" : "Ruim \(diagnosis.doubles.count) dubbele bestanden op…") { trashing = diagnosis.doubles }
+                .buttonStyle(.borderedProminent)
+        }
         VStack(alignment: .leading, spacing: 2) {
             ForEach(diagnosis.remarks, id: \.self) { Text($0) }
         }
@@ -47,6 +62,10 @@ struct DiagnosisSheet: View {
                     VStack(alignment: .leading, spacing: 2) {
                         Text(check.name).font(.headline).lineLimit(1).truncationMode(.middle)
                         Text("\(check.place): \(check.message)").fixedSize(horizontal: false, vertical: true)
+                    }
+                    if check.canTrash {
+                        Spacer()
+                        Button("Naar prullenmand…") { trashing = [check] }.controlSize(.small)
                     }
                 }
                 .padding(.vertical, 3)

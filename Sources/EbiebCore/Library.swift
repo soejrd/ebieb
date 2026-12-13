@@ -10,6 +10,8 @@ public struct ImportedBook: Sendable, Equatable {
 public struct ImportResult: Sendable, Equatable {
     public var imported: [ImportedBook] = []
     public var duplicates: [String] = []
+    /// The files behind `duplicates`.
+    public var duplicateFiles: [URL] = []
     public var failed: [String] = []
     public init() {}
 }
@@ -59,7 +61,25 @@ public actor Library {
 
     var indexedNames: Set<String> { Set(records.keys) }
 
-    func title(forKey key: String) -> String? { records.values.first { $0.key == key }?.title }
+    /// The copy in the library, but only if it can really be read: otherwise a download isn't a double but a rescue.
+    func readableTwin(ofKey key: String) -> (title: String, url: URL)? {
+        for (name, record) in records where record.key == key {
+            let url = folder.appending(path: name)
+            if (try? Epub.metadata(of: url)) != nil { return (record.title, url) }
+        }
+        return nil
+    }
+
+    /// Extra copies inside the library: file name -> the copy to keep, which is the oldest one.
+    func doubles() -> [String: String] {
+        var result: [String: String] = [:]
+        for copies in Dictionary(grouping: records, by: \.value.key).values where copies.count > 1 {
+            let readable = copies.filter { (try? Epub.metadata(of: folder.appending(path: $0.key))) != nil }
+                .sorted { ($0.value.added, $0.key.count, $0.key) < ($1.value.added, $1.key.count, $1.key) } // "Boek" before "Boek 2".
+            for copy in readable.dropFirst() { result[copy.key] = readable[0].key }
+        }
+        return result
+    }
 
     public func readers() throws -> [Reader] {
         try refresh()
@@ -88,8 +108,9 @@ public actor Library {
                 }
                 defer { if isFolder { try? FileManager.default.removeItem(at: url.deletingLastPathComponent()) } }
                 var record = try Self.record(for: url)
-                if records.values.contains(where: { $0.key == record.key }) {
+                if readableTwin(ofKey: record.key) != nil {
                     result.duplicates.append(record.title)
+                    result.duplicateFiles.append(original)
                     continue
                 }
                 let target = BookNaming.freeURL(for: BookNaming.fileName(title: record.title, author: record.author), in: folder)
@@ -165,7 +186,8 @@ public actor Library {
         let new = names.subtracting(records.keys)
         guard !gone.isEmpty || !new.isEmpty else { return }
         for name in gone.keys { records[name] = nil }
-        for name in new {
+        // Shortest name first, so "Boek" counts as older than its copy "Boek 2".
+        for name in new.sorted(by: { ($0.count, $0) < ($1.count, $1) }) {
             guard let fresh = try? Self.record(for: folder.appending(path: name)) else { unreadable.insert(name); continue }
             unreadable.remove(name)
             // Renamed in Finder: keep the edits and status.

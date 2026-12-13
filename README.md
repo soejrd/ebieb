@@ -24,7 +24,8 @@ See [brief.md](brief.md) for the idea, the decisions and what's next.
 
 - **Check books:** Help › Controleer boeken… (also under the menu bar icon) goes through Downloads, the library and the
   connected Kobo, says per file why it is or isn't picked up, and makes a report to copy or save. It changes nothing.
-  Any other file can be checked too.
+  Any other file can be checked too. Doubles can be moved to the trash in one go, always leaving one readable copy in
+  the library; damaged files one by one.
 
 ## Install
 
